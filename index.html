@@ -3,1370 +3,857 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>축구 스로인 영상 분석 & 최적 비거리·발사각 시뮬레이터</title>
+  <title>스로인 공 궤적 분석 & 신체 기반 최적 발사각 시뮬레이터</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: #151f32;
-      --panel-2: #1e2b45;
-      --border: #2c3d5e;
-      --text: #f1f5f9;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #10b981;
-      --accent-hover: #059669;
+      --green: #10b981;
       --blue: #38bdf8;
       --amber: #f59e0b;
-      --rose: #f43f5e;
-      --violet: #a78bfa;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
+      padding: 20px;
       line-height: 1.5;
-      padding: 18px;
     }
 
-    .container {
-      max-width: 1400px;
+    .wrap {
+      max-width: 1140px;
       margin: 0 auto;
     }
 
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 12px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 18px;
+    h1 {
+      font-size: 1.45rem;
+      margin-bottom: 16px;
     }
 
-    header h1 {
-      font-size: 1.55rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    header p {
-      font-size: 0.88rem;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-
-    .badge {
-      background: rgba(16, 185, 129, 0.14);
-      color: var(--accent);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-
-    .section-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 18px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-    }
-
-    .section-title {
-      font-size: 1.08rem;
-      font-weight: 700;
-      margin-bottom: 12px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .video-grid {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 18px;
-    }
-
-    @media (max-width: 1050px) {
-      .video-grid { grid-template-columns: 1fr; }
-    }
-
-    .stage-box {
-      position: relative;
-      background: #060a13;
+    .box {
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      overflow: hidden;
-      min-height: 300px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .box-head {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
+      gap: 10px;
+      margin-bottom: 14px;
     }
 
-    #videoSource {
-      display: none;
+    .box-head h2 {
+      font-size: 1.05rem;
     }
 
-    #overlayCanvas {
-      width: 100%;
-      height: auto;
-      display: block;
-      cursor: crosshair;
-    }
-
-    .empty-overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      color: var(--muted);
-      pointer-events: none;
-    }
-
-    .empty-overlay strong {
-      color: #e2e8f0;
-      font-size: 1rem;
-      margin-bottom: 6px;
-    }
-
-    .toolbar {
+    .row {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 10px;
       align-items: center;
     }
 
     button, select, input[type="number"] {
-      background: var(--panel-2);
+      background: #0f172a;
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 7px 11px;
-      font-size: 0.84rem;
-      font-weight: 600;
+      font-size: 0.85rem;
       cursor: pointer;
-      transition: all 0.14s ease;
     }
 
-    button:hover {
-      background: #2b3d61;
+    button:hover { border-color: var(--blue); }
+    button.active { background: rgba(56, 189, 248, 0.2); border-color: var(--blue); color: #bae6fd; }
+    button.primary { background: var(--green); border-color: var(--green); color: #052e16; font-weight: 700; }
+
+    input[type="number"] { width: 82px; font-family: monospace; cursor: text; }
+
+    .body-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
     }
 
-    button.active-mode {
-      background: rgba(56, 189, 248, 0.22);
-      border-color: var(--blue);
-      color: #bae6fd;
+    @media (max-width: 900px) {
+      .body-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
-    button.btn-primary {
-      background: var(--accent);
-      color: #042f1a;
-      border-color: var(--accent);
-    }
-    button.btn-primary:hover {
-      background: var(--accent-hover);
-      color: #fff;
+    @media (max-width: 520px) {
+      .body-grid { grid-template-columns: 1fr; }
     }
 
-    button.btn-warn {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: var(--amber);
-      color: #fde68a;
+    .field {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
     }
 
-    button.btn-danger {
-      background: rgba(244, 63, 94, 0.16);
-      border-color: var(--rose);
-      color: #fecdd3;
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 5px;
     }
 
-    input[type="number"] {
-      width: 82px;
-      font-family: ui-monospace, monospace;
-      cursor: text;
+    .field .in-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
-    .mode-bar {
+    .field input[type="number"] {
+      width: 100%;
+      padding: 6px 8px;
+    }
+
+    .field .unit {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .summary-strip {
+      margin-top: 12px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 14px;
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
     }
 
-    .step-guide {
-      background: rgba(11, 17, 32, 0.75);
+    .summary-strip b { color: var(--green); font-family: monospace; }
+
+    .video-area {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .video-area { grid-template-columns: 1fr; }
+    }
+
+    .viewer {
+      position: relative;
+      background: #060a12;
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px;
-      font-size: 0.84rem;
-      color: #cbd5e1;
-      margin-bottom: 12px;
+      overflow: hidden;
+      min-height: 260px;
     }
 
-    .step-guide ol {
-      padding-left: 18px;
+    #videoEl { display: none; }
+    #videoCanvas { width: 100%; height: auto; display: block; cursor: crosshair; }
+
+    .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 16px;
+      text-align: center;
+      pointer-events: none;
     }
 
-    .step-guide li {
-      margin-bottom: 4px;
-    }
-
-    .measured-grid {
+    .stats-2x2 {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    .stat {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .stat small { color: var(--muted); display: block; font-size: 0.75rem; }
+    .stat strong { font-size: 1.1rem; font-family: monospace; }
+
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .sim-grid { grid-template-columns: 1fr; }
+    }
+
+    .ctrl { margin-bottom: 12px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }
+    .ctrl-top span:last-child { font-family: monospace; color: var(--blue); }
+    input[type="range"] { width: 100%; accent-color: var(--green); cursor: pointer; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
       gap: 10px;
       margin-bottom: 12px;
     }
 
-    .m-box {
-      background: var(--bg);
+    .kpi {
+      background: #0f172a;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 8px;
       padding: 10px 12px;
     }
 
-    .m-label {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
+    .kpi small { color: var(--muted); font-size: 0.75rem; display: block; }
+    .kpi strong { font-size: 1.25rem; font-family: monospace; }
 
-    .m-val {
-      font-size: 1.15rem;
-      font-weight: 700;
-      font-family: ui-monospace, monospace;
-      margin-top: 2px;
-    }
-
-    .m-sub {
-      font-size: 0.73rem;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .pt-list {
-      max-height: 125px;
-      overflow-y: auto;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.78rem;
-      font-family: ui-monospace, monospace;
-      color: #cbd5e1;
-      margin-bottom: 12px;
-    }
-
-    .rpm-box {
-      background: rgba(167, 139, 250, 0.08);
-      border: 1px solid rgba(167, 139, 250, 0.3);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 12px;
-      font-size: 0.82rem;
-    }
-
-    .rpm-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      margin-top: 8px;
-    }
-
-    .sim-grid {
-      display: grid;
-      grid-template-columns: 370px 1fr;
-      gap: 18px;
-    }
-
-    @media (max-width: 1020px) {
-      .sim-grid { grid-template-columns: 1fr; }
-    }
-
-    .control-group {
-      margin-bottom: 13px;
-    }
-
-    .control-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.85rem;
-      margin-bottom: 5px;
-    }
-
-    .val-pill {
-      background: var(--bg);
-      color: var(--blue);
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-family: ui-monospace, monospace;
-      font-size: 0.82rem;
-      font-weight: 600;
-      border: 1px solid var(--border);
-    }
-
-    input[type="range"] {
+    canvas.chart {
       width: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .sub-hint {
-      font-size: 0.74rem;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    @media (max-width: 760px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-
-    .kpi {
-      background: var(--bg);
+      background: #09101d;
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 12px 14px;
-    }
-
-    .kpi-title { font-size: 0.76rem; color: var(--muted); }
-    .kpi-value { font-size: 1.35rem; font-weight: 700; font-family: ui-monospace, monospace; margin-top: 2px; }
-    .kpi-sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
-
-    .canvas-wrap {
-      background: #080e1a;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      margin-bottom: 14px;
-    }
-
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      font-size: 0.8rem;
-      color: #cbd5e1;
-      padding: 9px 14px;
-      background: rgba(15, 23, 42, 0.85);
-      border-top: 1px solid var(--border);
-    }
-
-    .legend-item { display: flex; align-items: center; gap: 6px; }
-    .dot { width: 12px; height: 4px; border-radius: 2px; }
-
-    .text-green { color: var(--accent); }
-    .text-blue { color: var(--blue); }
-    .text-amber { color: var(--amber); }
-    .text-violet { color: var(--violet); }
-
-    .note-box {
-      background: rgba(56, 189, 248, 0.07);
-      border: 1px solid rgba(56, 189, 248, 0.25);
       border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 0.82rem;
-      color: #cbd5e1;
+      display: block;
+      margin-bottom: 10px;
     }
   </style>
 </head>
 <body>
-<div class="container">
-  <header>
-    <div>
-      <h1>⚽ 스로인 영상 분석 &amp; 최적 비거리·발사각 시뮬레이터</h1>
-      <p>영상 프레임 좌표 측정(회귀 분석 기반 v₀·θ·h₀·RPM 산출) + Linthorne &amp; Everett (2006) 물리·생체역학 최적화 모델</p>
-    </div>
-    <span class="badge">정밀 프레임 분석 · 최소제곱 회귀 · RK4 공기역학 시뮬레이션</span>
-  </header>
+<div class="wrap">
+  <h1>⚽ 스로인 공 궤적 분석 &amp; 신체 기반 최적 발사각 시뮬레이터</h1>
 
-  <!-- 1부: 영상 프레임 분석기 -->
-  <section class="section-card">
-    <div class="section-title">
-      <span>🎬 1단계: 스로인 영상 프레임 분석 (속도 · 발사각 · 릴리스 높이 · RPM 측정)</span>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <label class="btn-primary" style="padding:7px 12px; border-radius:8px; cursor:pointer; font-size:0.84rem;">
-          📁 영상 파일 선택
-          <input type="file" id="videoFileInput" accept="video/*" style="display:none;" />
-        </label>
-        <label style="font-size:0.82rem; color:var(--muted);">영상 FPS:
-          <select id="fpsSelect">
-            <option value="30">30 fps</option>
-            <option value="60" selected>60 fps</option>
-            <option value="120">120 fps</option>
-            <option value="240">240 fps</option>
+  <!-- 1. 신체 정보 입력 -->
+  <div class="box">
+    <div class="box-head">
+      <h2>1. 신체 조건 입력 (키 · 팔길이 · 나이 · 체중 · 투구력)</h2>
+      <button id="applyBodyToSimBtn" class="primary">신체 기반 릴리스 높이·속도 반영</button>
+    </div>
+
+    <div class="body-grid">
+      <div class="field">
+        <label for="bHeight">키 (신장)</label>
+        <div class="in-row">
+          <input type="number" id="bHeight" value="172" step="0.5" min="120" max="220" />
+          <span class="unit">cm</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="bArm">팔 길이 (어깨~손끝)</label>
+        <div class="in-row">
+          <input type="number" id="bArm" value="72" step="0.5" min="40" max="110" />
+          <span class="unit">cm</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="bAge">나이</label>
+        <div class="in-row">
+          <input type="number" id="bAge" value="15" step="1" min="8" max="70" />
+          <span class="unit">세</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="bWeight">체중</label>
+        <div class="in-row">
+          <input type="number" id="bWeight" value="62" step="0.5" min="25" max="130" />
+          <span class="unit">kg</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="bSpan">양팔 벌림 길이 (윙스팬, 선택)</label>
+        <div class="in-row">
+          <input type="number" id="bSpan" value="174" step="0.5" min="120" max="230" />
+          <span class="unit">cm</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="bSex">성별 (근력 계수 보정)</label>
+        <div class="in-row">
+          <select id="bSex" style="width:100%;">
+            <option value="male" selected>남성</option>
+            <option value="female">여성</option>
           </select>
-        </label>
-        <span id="frameInfo" style="font-family:ui-monospace, monospace; font-size:0.82rem; color:var(--blue);">프레임: 0 / t = 0.000s</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="bTorso">몸통 회전·근력 컨디션</label>
+        <div class="in-row">
+          <select id="bTorso" style="width:100%;">
+            <option value="0.95">보통</option>
+            <option value="1.00" selected>좋음 (회전 활용)</option>
+            <option value="1.06">매우 좋음 (강한 코어/회전)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="bTarget">목표 수신 높이 (헤더/가슴)</label>
+        <div class="in-row">
+          <input type="number" id="bTarget" value="0.0" step="0.1" min="0" max="2.5" />
+          <span class="unit">m</span>
+        </div>
       </div>
     </div>
 
-    <div class="video-grid">
-      <div>
-        <div class="stage-box">
-          <video id="videoSource" playsinline preload="auto"></video>
-          <canvas id="overlayCanvas" width="800" height="450"></canvas>
-          <div class="empty-overlay" id="emptyOverlay">
-            <strong>스로인 영상을 업로드하세요 (.mp4, .mov, .webm 등)</strong>
-            <span>측면에서 찍힌 영상일수록 발사각(θ)과 초기 속도(v₀) 오차가 크게 줄어듭니다.</span>
-          </div>
-        </div>
+    <div class="summary-strip">
+      <span>추정 릴리스 높이(30° 기준): <b id="estH0">2.10 m</b></span>
+      <span>신체 기반 예상 기준속도(v₀): <b id="estV0">15.2 m/s</b></span>
+      <span>추정 각도별 속도 감소율: <b id="estSlope">0.085</b></span>
+    </div>
+  </div>
 
-        <div class="toolbar">
-          <button id="playPauseBtn">▶ 재생/일시정지</button>
-          <button id="prev10Btn">⏪ -10f</button>
-          <button id="prev1Btn">◀ -1f</button>
-          <button id="next1Btn">▶ +1f</button>
-          <button id="next10Btn">⏩ +10f</button>
-          <label style="font-size:0.8rem; color:var(--muted); margin-left:4px;">재생속도:
-            <select id="rateSelect">
-              <option value="0.1">0.1x</option>
-              <option value="0.25" selected>0.25x</option>
-              <option value="0.5">0.5x</option>
-              <option value="1">1.0x</option>
-            </select>
-          </label>
-          <button class="btn-danger" id="clearMarksBtn" style="margin-left:auto;">🗑️ 마커 초기화</button>
-        </div>
-      </div>
-
-      <div>
-        <div class="mode-bar">
-          <button id="modeScaleBtn" class="active-mode">1️⃣ 기준 길이 보정 (2점)</button>
-          <button id="modeGroundBtn">2️⃣ 지면 기준선 (1점)</button>
-          <button id="modeBallBtn">3️⃣ 공 궤적 찍기 (3점 이상 권장)</button>
-        </div>
-
-        <div class="step-guide">
-          <ol>
-            <li><b>기준 길이 보정:</b> 실제 길이를 아는 두 지점(예: 골대 높이 <b>2.44m</b>, 코너플래그~페널티박스 선 등)을 클릭하고 실제 미터(m) 값을 입력하세요.</li>
-            <li><b>지면 기준선:</b> 투구자가 서 있는 발밑 지면 높이를 한 번 클릭해 릴리스 높이(<i>h</i>₀)의 기준(0m)으로 잡습니다.</li>
-            <li><b>공 궤적 찍기:</b> 손에서 공이 떠난 직후 프레임부터 3~6프레임 간격으로 공 중심을 차례대로 클릭하세요. 여러 점을 찍을수록 최소제곱 회귀로 속도와 각도 오차가 줄어듭니다.</li>
-          </ol>
-          <div style="margin-top:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span style="font-size:0.8rem; color:var(--amber);">기준 길이 실제값 (m):</span>
-            <input type="number" id="refMetersInput" value="2.44" step="0.01" min="0.1" max="100" />
-            <span id="scaleStatus" style="font-size:0.78rem; color:var(--muted);">스케일: 미보정</span>
-          </div>
-        </div>
-
-        <div class="measured-grid">
-          <div class="m-box">
-            <div class="m-label">측정 초기 속도 (v₀)</div>
-            <div class="m-val text-blue" id="measSpeed">- m/s</div>
-            <div class="m-sub" id="measSpeedKmh">시속 - km/h</div>
-          </div>
-          <div class="m-box">
-            <div class="m-label">측정 발사각 (θ)</div>
-            <div class="m-val text-amber" id="measAngle">-°</div>
-            <div class="m-sub" id="measFitInfo">회귀 R²: -</div>
-          </div>
-          <div class="m-box">
-            <div class="m-label">릴리스 높이 (h₀)</div>
-            <div class="m-val text-green" id="measHeight">- m</div>
-            <div class="m-sub" id="measHeightSub">지면 기준선 대비</div>
-          </div>
-          <div class="m-box">
-            <div class="m-label">추정 회전수 (RPM)</div>
-            <div class="m-val text-violet" id="measRpm">90 RPM</div>
-            <div class="m-sub" id="measRpmSub">아래 RPM 계산기로 측정 가능</div>
-          </div>
-        </div>
-
-        <div class="rpm-box">
-          <b>🔄 백스핀/탑스핀 RPM 정밀 계산기 (공 무늬·로고 회전 프레임 측정)</b>
-          <div class="rpm-controls">
-            <label style="font-size:0.78rem;">회전 각도(°):
-              <input type="number" id="rotDegInput" value="180" step="15" min="15" max="1440" style="width:74px;" />
-            </label>
-            <label style="font-size:0.78rem;">소요 프레임 수:
-              <input type="number" id="rotFramesInput" value="5" step="1" min="1" max="120" style="width:66px;" />
-            </label>
-            <label style="font-size:0.78rem;">방향:
-              <select id="spinDirSelect">
-                <option value="1" selected>백스핀 (+)</option>
-                <option value="-1">탑스핀 (-)</option>
-              </select>
-            </label>
-            <button id="calcRpmBtn">RPM 계산</button>
-          </div>
-          <div class="sub-hint" style="margin-top:6px;">예: 60fps 영상에서 공의 무늬가 반 바퀴(180°) 도는 데 5프레임 걸리면 → (180/360) / (5/60) × 60 = 360 RPM</div>
-        </div>
-
-        <div class="pt-list" id="ballPointsList">공 궤적 좌표 기록이 여기에 표시됩니다. (최소 2점 이상 클릭 필요)</div>
-
-        <button class="btn-primary" id="applyMeasuredBtn" style="width:100%; padding:11px;">
-          ⚡ 측정값(v₀, θ, h₀, RPM)을 아래 시뮬레이터에 반영하고 최적각 찾기
-        </button>
+  <!-- 2. 영상으로 공 궤적만 분석 -->
+  <div class="box">
+    <div class="box-head">
+      <h2>2. 영상으로 공 궤적만 분석 (공 위치만 클릭)</h2>
+      <div class="row">
+        <button class="primary" id="pickVideoBtn">영상 파일 넣기</button>
+        <input type="file" id="fileInput" accept="video/*,.mp4,.mov,.webm,.m4v" style="display:none;" />
+        <select id="fpsSelect">
+          <option value="30">30 fps</option>
+          <option value="60" selected>60 fps</option>
+          <option value="120">120 fps</option>
+          <option value="240">240 fps</option>
+        </select>
+        <span id="timeReadout" style="font-family:monospace; font-size:0.82rem; color:var(--blue);">0.000s (0f)</span>
       </div>
     </div>
-  </section>
 
-  <!-- 2부: 최적 비거리 & 발사각 시뮬레이터 -->
-  <section class="section-card">
-    <div class="section-title">
-      <span>🎯 2단계: 최적 발사각 &amp; 최대 비거리 시뮬레이터 (Linthorne &amp; Everett, 2006)</span>
-      <span style="font-size:0.82rem; color:var(--muted);">4차 룽게-쿠타(RK4) 적분 · 인체 근골격 속도 감소 모델 반영</span>
+    <div class="video-area">
+      <div>
+        <div class="viewer" id="viewerBox">
+          <video id="videoEl" playsinline muted preload="auto"></video>
+          <canvas id="videoCanvas" width="800" height="450"></canvas>
+          <div class="placeholder" id="placeholderText">
+            <strong>영상 파일 넣기</strong>를 눌러 스로인 영상을 선택하세요. (공만 찍어 분석합니다)
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button id="playBtn">재생 / 일시정지</button>
+          <button id="prevFrameBtn">◀ -1프레임</button>
+          <button id="nextFrameBtn">+1프레임 ▶</button>
+          <button id="clearBallBtn" style="margin-left:auto; color:#fda4af;">공 좌표 초기화</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="row">
+          <button id="mScale" class="active">① 기준 길이 (2점)</button>
+          <button id="mBall">② 공 궤적 (2점 이상)</button>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <span style="font-size:0.82rem; color:var(--amber);">기준 길이(m):</span>
+          <input type="number" id="refMeters" value="2.44" step="0.01" min="0.1" />
+          <span id="scaleInfo" style="font-size:0.8rem; color:var(--muted);">미보정</span>
+        </div>
+
+        <div class="stats-2x2">
+          <div class="stat"><small>영상 측정 속도 v₀</small><strong id="outV0" style="color:var(--blue);">- m/s</strong></div>
+          <div class="stat"><small>영상 측정 발사각 θ</small><strong id="outAngle" style="color:var(--amber);">-°</strong></div>
+          <div class="stat"><small>신체 계산 릴리스 높이 h₀</small><strong id="outH0" style="color:var(--green);">2.10 m</strong></div>
+          <div class="stat"><small>회전수 RPM</small><strong id="outRpm" style="color:#c4b5fd;">90 RPM</strong></div>
+        </div>
+
+        <div class="row" style="margin-bottom:10px;">
+          <span style="font-size:0.8rem;">회전각(°):</span>
+          <input type="number" id="rotDeg" value="180" step="15" min="15" style="width:68px;" />
+          <span style="font-size:0.8rem;">프레임:</span>
+          <input type="number" id="rotFrames" value="5" step="1" min="1" style="width:60px;" />
+          <select id="rotDir">
+            <option value="1">백스핀(+)</option>
+            <option value="-1">탑스핀(-)</option>
+          </select>
+          <button id="calcRpmBtn">RPM 반영</button>
+        </div>
+
+        <button class="primary" id="applyVideoToSimBtn" style="width:100%;">영상 공 측정값 + 신체 정보로 시뮬레이션</button>
+        <p class="hint">① 골대·라인 등 기준 길이 2점 클릭 → ② 공이 떠난 직후부터 공 중심만 차례대로 클릭 (릴리스 높이는 위 신체 정보로 자동 계산)</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 시뮬레이터 -->
+  <div class="box">
+    <div class="box-head">
+      <h2>3. 최적 발사각 &amp; 최대 비거리 시뮬레이션 (Linthorne &amp; Everett, 2006)</h2>
+      <button id="applyOptBtn" class="primary">최적 발사각 적용</button>
     </div>
 
     <div class="sim-grid">
       <div>
-        <div class="control-group">
-          <label style="display:flex; align-items:center; justify-content:space-between; background:var(--panel-2); padding:10px 12px; border-radius:10px; border:1px solid var(--border); cursor:pointer;">
-            <span style="font-size:0.86rem; font-weight:600;">🧬 인체 근골격 속도 제약 v(θ) 반영</span>
-            <input type="checkbox" id="biomechToggle" checked />
+        <div class="ctrl">
+          <label class="row" style="justify-content:space-between; font-size:0.85rem; cursor:pointer;">
+            <span>근골격 속도 감소 v(θ) 반영</span>
+            <input type="checkbox" id="pBio" checked />
           </label>
-          <div class="sub-hint">발사각이 높아질수록 수직 투구 근력 제약으로 이탈 속도가 감소하는 논문 핵심 효과</div>
         </div>
-
-        <div class="control-group">
-          <div class="control-header">
-            <label for="v0Slider">기준 초기 속도 v₀ (30° 기준, m/s)</label>
-            <span class="val-pill" id="v0Val">15.5 m/s</span>
-          </div>
-          <input type="range" id="v0Slider" min="8" max="26" step="0.1" value="15.5" />
+        <div class="ctrl">
+          <div class="ctrl-top"><span>초기 속도 v₀</span><span id="lV0">15.5 m/s</span></div>
+          <input type="range" id="pV0" min="8" max="25" step="0.1" value="15.5" />
         </div>
-
-        <div class="control-group" id="slopeGroup">
-          <div class="control-header">
-            <label for="slopeSlider">각도별 속도 감소율 k_v (m/s / deg)</label>
-            <span class="val-pill" id="slopeVal">0.085</span>
-          </div>
-          <input type="range" id="slopeSlider" min="0.00" max="0.18" step="0.005" value="0.085" />
+        <div class="ctrl">
+          <div class="ctrl-top"><span>각도별 속도 감소율</span><span id="lSlope">0.085</span></div>
+          <input type="range" id="pSlope" min="0" max="0.16" step="0.005" value="0.085" />
         </div>
-
-        <div class="control-group">
-          <div class="control-header">
-            <label for="angleSlider">현재 테스트 발사각 θ (deg)</label>
-            <span class="val-pill" id="angleVal">30.0°</span>
-          </div>
-          <input type="range" id="angleSlider" min="5" max="65" step="0.5" value="30.0" />
+        <div class="ctrl">
+          <div class="ctrl-top"><span>현재 발사각 θ</span><span id="lAngle">30.0°</span></div>
+          <input type="range" id="pAngle" min="5" max="65" step="0.5" value="30.0" />
         </div>
-
-        <div class="control-group">
-          <div class="control-header">
-            <label for="rpmSlider">스핀 회전수 (RPM)</label>
-            <span class="val-pill" id="rpmVal">90 RPM</span>
-          </div>
-          <input type="range" id="rpmSlider" min="-360" max="540" step="5" value="90" />
+        <div class="ctrl">
+          <div class="ctrl-top"><span>회전수 RPM</span><span id="lRpm">90 RPM</span></div>
+          <input type="range" id="pRpm" min="-360" max="540" step="5" value="90" />
         </div>
-
-        <div class="control-group">
-          <div class="control-header">
-            <label for="heightSlider">릴리스 높이 h₀ (m)</label>
-            <span class="val-pill" id="heightVal">2.25 m</span>
-          </div>
-          <input type="range" id="heightSlider" min="1.40" max="2.90" step="0.02" value="2.25" />
+        <div class="ctrl">
+          <div class="ctrl-top"><span>릴리스 높이 h₀</span><span id="lH0">2.10 m</span></div>
+          <input type="range" id="pH0" min="1.2" max="2.9" step="0.02" value="2.10" />
         </div>
-
-        <div class="control-group">
-          <div class="control-header">
-            <label for="windSlider">바람 속도 v_wind (m/s)</label>
-            <span class="val-pill" id="windVal">0.0 m/s</span>
-          </div>
-          <input type="range" id="windSlider" min="-15" max="15" step="0.5" value="0.0" />
+        <div class="ctrl">
+          <div class="ctrl-top"><span>바람 (+순풍 / -역풍)</span><span id="lWind">0.0 m/s</span></div>
+          <input type="range" id="pWind" min="-15" max="15" step="0.5" value="0" />
         </div>
-
-        <div class="control-group">
-          <div class="control-header">
-            <label for="targetHSlider">목표 수신 높이 h_target (m)</label>
-            <span class="val-pill" id="targetHVal">0.00 m</span>
-          </div>
-          <input type="range" id="targetHSlider" min="0.00" max="2.20" step="0.10" value="0.00" />
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
-          <button class="btn-primary" id="applyOptBtn">🎯 최적 발사각 적용</button>
-          <button id="resetSimBtn">↺ 기본값 초기화</button>
+        <div class="ctrl">
+          <div class="ctrl-top"><span>목표 수신 높이</span><span id="lTargetH">0.00 m</span></div>
+          <input type="range" id="pTargetH" min="0" max="2.5" step="0.1" value="0" />
         </div>
       </div>
 
       <div>
-        <div class="kpi-grid">
-          <div class="kpi">
-            <div class="kpi-title">🏆 최대 비거리 (R_max)</div>
-            <div class="kpi-value text-green" id="kpiMaxDist">- m</div>
-            <div class="kpi-sub" id="kpiMaxDistSub">최적 조건 기준</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-title">📐 최적 발사각 (θ_opt)</div>
-            <div class="kpi-value text-amber" id="kpiOptAngle">-°</div>
-            <div class="kpi-sub" id="kpiOptSpeed">이탈속도 - m/s</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-title">🎯 현재 각도 비거리</div>
-            <div class="kpi-value text-blue" id="kpiCurDist">- m</div>
-            <div class="kpi-sub" id="kpiDiffSub">최대 대비 - m</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-title">⛰️ 최고점 / 체공시간</div>
-            <div class="kpi-value" id="kpiApex">- m</div>
-            <div class="kpi-sub" id="kpiFlightTime">체공시간 - s</div>
-          </div>
+        <div class="kpis">
+          <div class="kpi"><small>최대 비거리</small><strong id="kMaxDist" style="color:var(--green);">- m</strong></div>
+          <div class="kpi"><small>최적 발사각</small><strong id="kOptAngle" style="color:var(--amber);">-°</strong></div>
+          <div class="kpi"><small>현재 각도 비거리</small><strong id="kCurDist" style="color:var(--blue);">- m</strong></div>
         </div>
-
-        <div class="canvas-wrap">
-          <canvas id="trajCanvas" height="310" style="width:100%; display:block;"></canvas>
-          <div class="legend">
-            <div class="legend-item"><span class="dot" style="background:#10b981;"></span>최적 발사각 궤적</div>
-            <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>현재 선택 발사각 궤적</div>
-            <div class="legend-item"><span class="dot" style="background:#64748b;"></span>진공(무항력·무스핀) 기준</div>
-          </div>
-        </div>
-
-        <div class="canvas-wrap" style="margin-bottom:12px;">
-          <canvas id="curveCanvas" height="220" style="width:100%; display:block;"></canvas>
-          <div class="legend">
-            <div class="legend-item"><span class="dot" style="background:#f59e0b;"></span>발사각별 비거리 곡선 R(θ)</div>
-            <div class="legend-item"><span class="dot" style="background:#10b981;"></span>최적 발사각 피크</div>
-            <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span>현재 선택 발사각</div>
-          </div>
-        </div>
-
-        <div class="note-box">
-          <b>정확도를 높이는 촬영 팁:</b> 카메라를 투구 방향과 정확히 수직(90°)에 두고 줌을 당겨 촬영하면 시점 왜곡과 픽셀 오차가 줄어듭니다. 공 좌표를 3~5개 프레임에 걸쳐 찍으면 최소제곱 회귀선으로 초기 속도와 발사각을 안정적으로 계산합니다.
-        </div>
+        <canvas id="trajChart" class="chart" height="240"></canvas>
+        <canvas id="curveChart" class="chart" height="180"></canvas>
       </div>
     </div>
-  </section>
+  </div>
 </div>
 
 <script>
-  const MASS = 0.43;
-  const RADIUS = 0.11;
-  const AREA = Math.PI * RADIUS * RADIUS;
-  const RHO = 1.225;
-  const G = 9.81;
-  const CD_BASE = 0.25;
+  const MASS = 0.43, RADIUS = 0.11, AREA = Math.PI * RADIUS * RADIUS, RHO = 1.225, G = 9.81, CD = 0.25;
 
-  const vState = {
-    loaded: false,
+  function getBodyProfile() {
+    const hCm = parseFloat(document.getElementById('bHeight').value) || 172;
+    const armCm = parseFloat(document.getElementById('bArm').value) || 72;
+    const age = parseFloat(document.getElementById('bAge').value) || 15;
+    const weight = parseFloat(document.getElementById('bWeight').value) || 62;
+    const spanCm = parseFloat(document.getElementById('bSpan').value) || (hCm + 2);
+    const sex = document.getElementById('bSex').value;
+    const torso = parseFloat(document.getElementById('bTorso').value) || 1.0;
+    const targetH = parseFloat(document.getElementById('bTarget').value) || 0;
+
+    const hM = hCm / 100;
+    const armM = armCm / 100;
+    const spanFactor = Math.max(0.92, Math.min(1.08, spanCm / Math.max(120, hCm)));
+    const h0 = Math.max(1.25, Math.min(2.85, hM * 0.84 + armM * 0.68 * spanFactor));
+
+    const ageFactor = age < 13 ? 0.80 : age < 16 ? 0.92 : age < 19 ? 1.00 : age <= 32 ? 1.03 : 0.96;
+    const weightFactor = Math.max(0.82, Math.min(1.18, Math.pow(weight / 65, 0.28)));
+    const armLeverFactor = Math.max(0.90, Math.min(1.12, armCm / 73));
+    const sexFactor = sex === 'female' ? 0.88 : 1.0;
+
+    const estV0 = Math.max(8.0, Math.min(24.0, 15.6 * ageFactor * weightFactor * armLeverFactor * sexFactor * torso));
+    const estSlope = Math.max(0.03, Math.min(0.15, 0.085 * (72 / Math.max(45, armCm))));
+
+    return { h0, estV0, estSlope, targetH };
+  }
+
+  function refreshBodySummary() {
+    const b = getBodyProfile();
+    document.getElementById('estH0').textContent = `${b.h0.toFixed(2)} m`;
+    document.getElementById('estV0').textContent = `${b.estV0.toFixed(1)} m/s`;
+    document.getElementById('estSlope').textContent = `${b.estSlope.toFixed(3)}`;
+    document.getElementById('outH0').textContent = `${b.h0.toFixed(2)} m`;
+  }
+
+  const videoEl = document.getElementById('videoEl');
+  const fileInput = document.getElementById('fileInput');
+  const vCanvas = document.getElementById('videoCanvas');
+  const vCtx = vCanvas.getContext('2d');
+  const placeholderText = document.getElementById('placeholderText');
+
+  const st = {
+    hasVideo: false,
     mode: 'scale',
     scalePts: [],
-    metersPerPx: null,
-    groundY: null,
+    mPerPx: null,
     ballPts: [],
-    measuredV0: null,
-    measuredAngle: null,
-    measuredH0: null,
-    measuredRpm: 90,
-    fitR2: null
+    v0: null,
+    angle: null,
+    rpm: 90
   };
 
-  const videoEl = document.getElementById('videoSource');
-  const canvasEl = document.getElementById('overlayCanvas');
-  const ctxV = canvasEl.getContext('2d');
-  const emptyOverlay = document.getElementById('emptyOverlay');
+  function getFps() { return parseFloat(document.getElementById('fpsSelect').value) || 60; }
 
-  function getFps() {
-    return parseFloat(document.getElementById('fpsSelect').value) || 60;
-  }
+  document.getElementById('pickVideoBtn').addEventListener('click', () => fileInput.click());
 
-  function getCurrentFrame() {
-    return Math.round((videoEl.currentTime || 0) * getFps());
-  }
-
-  function setFrame(frameIdx) {
-    if (!vState.loaded) return;
-    const fps = getFps();
-    const maxTime = Math.max(0, (videoEl.duration || 0) - 1 / fps);
-    const targetTime = Math.min(maxTime, Math.max(0, frameIdx / fps));
-    videoEl.currentTime = targetTime;
-  }
-
-  function updateFrameLabel() {
-    const fps = getFps();
-    const f = getCurrentFrame();
-    const t = videoEl.currentTime || 0;
-    document.getElementById('frameInfo').textContent = `프레임: ${f} (${fps}fps) / t = ${t.toFixed(3)}s`;
-  }
-
-  function computeRegressionKinematics() {
-    const pts = vState.ballPts;
-    if (!vState.metersPerPx || pts.length < 2) {
-      vState.measuredV0 = null;
-      vState.measuredAngle = null;
-      vState.measuredH0 = null;
-      renderMeasuredSummary();
-      return;
-    }
-
-    const samples = pts.map((p) => {
-      const xm = p.x * vState.metersPerPx;
-      const ym = vState.groundY !== null
-        ? (vState.groundY - p.y) * vState.metersPerPx
-        : (canvasEl.height - p.y) * vState.metersPerPx;
-      return { t: p.t, x: xm, y: ym };
-    });
-
-    const n = samples.length;
-    const meanT = samples.reduce((s, d) => s + d.t, 0) / n;
-    const meanX = samples.reduce((s, d) => s + d.x, 0) / n;
-    const meanY = samples.reduce((s, d) => s + d.y, 0) / n;
-
-    let numX = 0, numY = 0, denT = 0;
-    for (const d of samples) {
-      const dt = d.t - meanT;
-      numX += dt * (d.x - meanX);
-      numY += dt * (d.y - meanY);
-      denT += dt * dt;
-    }
-
-    if (denT < 1e-9) return;
-
-    const vx = numX / denT;
-    const vy = numY / denT;
-    const speed = Math.hypot(vx, vy);
-    const angleDeg = (Math.atan2(vy, vx) * 180) / Math.PI;
-
-    let ssTotY = 0, ssResY = 0;
-    const interceptY = meanY - vy * meanT;
-    for (const d of samples) {
-      const predY = interceptY + vy * d.t;
-      ssTotY += (d.y - meanY) ** 2;
-      ssResY += (d.y - predY) ** 2;
-    }
-    const r2 = ssTotY > 1e-9 ? Math.max(0, 1 - ssResY / ssTotY) : 1;
-
-    vState.measuredV0 = speed;
-    vState.measuredAngle = angleDeg;
-    vState.measuredH0 = vState.groundY !== null ? samples[0].y : null;
-    vState.fitR2 = r2;
-
-    renderMeasuredSummary();
-  }
-
-  function renderMeasuredSummary() {
-    const speedEl = document.getElementById('measSpeed');
-    const kmhEl = document.getElementById('measSpeedKmh');
-    const angEl = document.getElementById('measAngle');
-    const fitEl = document.getElementById('measFitInfo');
-    const hEl = document.getElementById('measHeight');
-    const hSubEl = document.getElementById('measHeightSub');
-    const rpmEl = document.getElementById('measRpm');
-
-    if (vState.measuredV0 !== null) {
-      speedEl.textContent = `${vState.measuredV0.toFixed(2)} m/s`;
-      kmhEl.textContent = `시속 ${(vState.measuredV0 * 3.6).toFixed(1)} km/h`;
-    } else {
-      speedEl.textContent = '- m/s';
-      kmhEl.textContent = '스케일 보정 + 공 2점 이상 필요';
-    }
-
-    if (vState.measuredAngle !== null) {
-      angEl.textContent = `${vState.measuredAngle.toFixed(1)}°`;
-      fitEl.textContent = `선형 적합도 R²: ${(vState.fitR2 || 0).toFixed(3)} (${vState.ballPts.length}점)`;
-    } else {
-      angEl.textContent = '-°';
-      fitEl.textContent = '회귀 R²: -';
-    }
-
-    if (vState.measuredH0 !== null) {
-      hEl.textContent = `${Math.max(0, vState.measuredH0).toFixed(2)} m`;
-      hSubEl.textContent = '첫 공 마커 기준 높이';
-    } else {
-      hEl.textContent = '- m';
-      hSubEl.textContent = '스케일 & 지면선 설정 필요';
-    }
-
-    rpmEl.textContent = `${vState.measuredRpm} RPM`;
-
-    const listEl = document.getElementById('ballPointsList');
-    if (vState.ballPts.length === 0) {
-      listEl.textContent = '공 궤적 좌표 기록이 여기에 표시됩니다. (최소 2점 이상 클릭 필요)';
-    } else {
-      listEl.innerHTML = vState.ballPts.map((p, idx) =>
-        `#${idx + 1} | f=${p.frame} (t=${p.t.toFixed(3)}s) | px=(${Math.round(p.x)}, ${Math.round(p.y)})`
-      ).join('<br/>');
-    }
-  }
-
-  function drawVideoOverlay() {
-    const w = canvasEl.width;
-    const h = canvasEl.height;
-    ctxV.clearRect(0, 0, w, h);
-
-    if (vState.loaded) {
-      ctxV.drawImage(videoEl, 0, 0, w, h);
-    } else {
-      ctxV.fillStyle = '#070c17';
-      ctxV.fillRect(0, 0, w, h);
-    }
-
-    if (vState.scalePts.length > 0) {
-      ctxV.save();
-      ctxV.strokeStyle = '#f59e0b';
-      ctxV.fillStyle = '#f59e0b';
-      ctxV.lineWidth = 2.5;
-      vState.scalePts.forEach((pt, i) => {
-        ctxV.beginPath();
-        ctxV.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
-        ctxV.fill();
-        ctxV.font = 'bold 12px sans-serif';
-        ctxV.fillText(`S${i + 1}`, pt.x + 7, pt.y - 6);
-      });
-      if (vState.scalePts.length === 2) {
-        ctxV.beginPath();
-        ctxV.moveTo(vState.scalePts[0].x, vState.scalePts[0].y);
-        ctxV.lineTo(vState.scalePts[1].x, vState.scalePts[1].y);
-        ctxV.stroke();
-        const meters = parseFloat(document.getElementById('refMetersInput').value) || 0;
-        const midX = (vState.scalePts[0].x + vState.scalePts[1].x) / 2;
-        const midY = (vState.scalePts[0].y + vState.scalePts[1].y) / 2;
-        ctxV.fillText(`${meters.toFixed(2)}m`, midX + 6, midY - 6);
-      }
-      ctxV.restore();
-    }
-
-    if (vState.groundY !== null) {
-      ctxV.save();
-      ctxV.strokeStyle = '#10b981';
-      ctxV.setLineDash([6, 4]);
-      ctxV.lineWidth = 2;
-      ctxV.beginPath();
-      ctxV.moveTo(0, vState.groundY);
-      ctxV.lineTo(w, vState.groundY);
-      ctxV.stroke();
-      ctxV.fillStyle = '#34d399';
-      ctxV.font = 'bold 12px sans-serif';
-      ctxV.fillText('지면 기준선 (h = 0.00m)', 12, vState.groundY - 6);
-      ctxV.restore();
-    }
-
-    if (vState.ballPts.length > 0) {
-      ctxV.save();
-      ctxV.strokeStyle = '#38bdf8';
-      ctxV.fillStyle = '#38bdf8';
-      ctxV.lineWidth = 2.5;
-      if (vState.ballPts.length >= 2) {
-        ctxV.beginPath();
-        ctxV.moveTo(vState.ballPts[0].x, vState.ballPts[0].y);
-        for (let i = 1; i < vState.ballPts.length; i++) {
-          ctxV.lineTo(vState.ballPts[i].x, vState.ballPts[i].y);
-        }
-        ctxV.stroke();
-      }
-      vState.ballPts.forEach((pt, i) => {
-        ctxV.beginPath();
-        ctxV.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
-        ctxV.fill();
-        ctxV.font = 'bold 12px sans-serif';
-        ctxV.fillText(`B${i + 1}`, pt.x + 7, pt.y - 6);
-      });
-      ctxV.restore();
-    }
-
-    updateFrameLabel();
-  }
-
-  function updateScale() {
-    if (vState.scalePts.length < 2) {
-      vState.metersPerPx = null;
-      document.getElementById('scaleStatus').textContent = '스케일: 두 점을 클릭하세요';
-      return;
-    }
-    const pxDist = Math.hypot(
-      vState.scalePts[1].x - vState.scalePts[0].x,
-      vState.scalePts[1].y - vState.scalePts[0].y
-    );
-    const meters = parseFloat(document.getElementById('refMetersInput').value);
-    if (pxDist > 1 && meters > 0) {
-      vState.metersPerPx = meters / pxDist;
-      document.getElementById('scaleStatus').textContent =
-        `스케일: 1px = ${(vState.metersPerPx * 100).toFixed(2)} cm (${pxDist.toFixed(1)}px)`;
-    }
-    computeRegressionKinematics();
-  }
-
-  function setMode(newMode) {
-    vState.mode = newMode;
-    document.getElementById('modeScaleBtn').classList.toggle('active-mode', newMode === 'scale');
-    document.getElementById('modeGroundBtn').classList.toggle('active-mode', newMode === 'ground');
-    document.getElementById('modeBallBtn').classList.toggle('active-mode', newMode === 'ball');
-  }
-
-  document.getElementById('modeScaleBtn').addEventListener('click', () => setMode('scale'));
-  document.getElementById('modeGroundBtn').addEventListener('click', () => setMode('ground'));
-  document.getElementById('modeBallBtn').addEventListener('click', () => setMode('ball'));
-
-  document.getElementById('refMetersInput').addEventListener('input', () => {
-    updateScale();
-    drawVideoOverlay();
-  });
-
-  document.getElementById('videoFileInput').addEventListener('change', (e) => {
-    const file = e.target.files[0];
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    videoEl.src = url;
+    if (videoEl.src) URL.revokeObjectURL(videoEl.src);
+    videoEl.src = URL.createObjectURL(file);
     videoEl.load();
-    emptyOverlay.style.display = 'none';
   });
 
-  videoEl.addEventListener('loadedmetadata', () => {
-    vState.loaded = true;
-    const vw = videoEl.videoWidth || 800;
-    const vh = videoEl.videoHeight || 450;
-    canvasEl.width = vw;
-    canvasEl.height = vh;
-    videoEl.playbackRate = parseFloat(document.getElementById('rateSelect').value) || 0.25;
-    drawVideoOverlay();
-  });
-
-  videoEl.addEventListener('seeked', drawVideoOverlay);
-  videoEl.addEventListener('timeupdate', drawVideoOverlay);
-
-  document.getElementById('playPauseBtn').addEventListener('click', () => {
-    if (!vState.loaded) return;
-    if (videoEl.paused) videoEl.play();
-    else videoEl.pause();
-  });
-
-  document.getElementById('prev10Btn').addEventListener('click', () => {
-    videoEl.pause();
-    setFrame(getCurrentFrame() - 10);
-  });
-  document.getElementById('prev1Btn').addEventListener('click', () => {
-    videoEl.pause();
-    setFrame(getCurrentFrame() - 1);
-  });
-  document.getElementById('next1Btn').addEventListener('click', () => {
-    videoEl.pause();
-    setFrame(getCurrentFrame() + 1);
-  });
-  document.getElementById('next10Btn').addEventListener('click', () => {
-    videoEl.pause();
-    setFrame(getCurrentFrame() + 10);
-  });
-
-  document.getElementById('rateSelect').addEventListener('change', (e) => {
-    videoEl.playbackRate = parseFloat(e.target.value) || 0.25;
-  });
-
-  canvasEl.addEventListener('click', (e) => {
-    const rect = canvasEl.getBoundingClientRect();
-    const scaleX = canvasEl.width / rect.width;
-    const scaleY = canvasEl.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
-
-    if (vState.mode === 'scale') {
-      if (vState.scalePts.length >= 2) vState.scalePts = [];
-      vState.scalePts.push({ x, y });
-      updateScale();
-    } else if (vState.mode === 'ground') {
-      vState.groundY = y;
-      computeRegressionKinematics();
-    } else if (vState.mode === 'ball') {
-      const fps = getFps();
-      const t = videoEl.currentTime || 0;
-      const frame = Math.round(t * fps);
-      vState.ballPts.push({ x, y, t, frame });
-      computeRegressionKinematics();
+  function syncCanvasSize() {
+    const w = videoEl.videoWidth;
+    const h = videoEl.videoHeight;
+    if (w && h) {
+      vCanvas.width = w;
+      vCanvas.height = h;
+      st.hasVideo = true;
+      placeholderText.style.display = 'none';
+      drawVideo();
     }
-    drawVideoOverlay();
+  }
+
+  videoEl.addEventListener('loadedmetadata', syncCanvasSize);
+  videoEl.addEventListener('loadeddata', syncCanvasSize);
+  videoEl.addEventListener('seeked', drawVideo);
+  videoEl.addEventListener('timeupdate', drawVideo);
+
+  document.getElementById('playBtn').addEventListener('click', () => {
+    if (!st.hasVideo) return;
+    if (videoEl.paused) {
+      videoEl.playbackRate = 0.25;
+      videoEl.play().catch(() => {});
+    } else {
+      videoEl.pause();
+    }
   });
 
-  document.getElementById('clearMarksBtn').addEventListener('click', () => {
-    vState.scalePts = [];
-    vState.metersPerPx = null;
-    vState.groundY = null;
-    vState.ballPts = [];
-    vState.measuredV0 = null;
-    vState.measuredAngle = null;
-    vState.measuredH0 = null;
-    document.getElementById('scaleStatus').textContent = '스케일: 미보정';
-    renderMeasuredSummary();
-    drawVideoOverlay();
+  function stepFrame(delta) {
+    if (!st.hasVideo) return;
+    videoEl.pause();
+    const fps = getFps();
+    const curF = Math.round((videoEl.currentTime || 0) * fps);
+    const nextT = Math.max(0, Math.min((videoEl.duration || 10) - 0.001, (curF + delta) / fps));
+    videoEl.currentTime = nextT;
+  }
+
+  document.getElementById('prevFrameBtn').addEventListener('click', () => stepFrame(-1));
+  document.getElementById('nextFrameBtn').addEventListener('click', () => stepFrame(1));
+
+  function setMode(m) {
+    st.mode = m;
+    document.getElementById('mScale').classList.toggle('active', m === 'scale');
+    document.getElementById('mBall').classList.toggle('active', m === 'ball');
+  }
+
+  document.getElementById('mScale').addEventListener('click', () => setMode('scale'));
+  document.getElementById('mBall').addEventListener('click', () => setMode('ball'));
+
+  function recalcBallKinematics() {
+    if (st.scalePts.length === 2) {
+      const px = Math.hypot(st.scalePts[1].x - st.scalePts[0].x, st.scalePts[1].y - st.scalePts[0].y);
+      const meters = parseFloat(document.getElementById('refMeters').value) || 0;
+      if (px > 1 && meters > 0) {
+        st.mPerPx = meters / px;
+        document.getElementById('scaleInfo').textContent = `1px = ${(st.mPerPx * 100).toFixed(2)}cm`;
+      }
+    }
+
+    if (st.mPerPx && st.ballPts.length >= 2) {
+      const data = st.ballPts.map((p) => ({
+        t: p.t,
+        x: p.x * st.mPerPx,
+        y: (vCanvas.height - p.y) * st.mPerPx
+      }));
+      const n = data.length;
+      const mt = data.reduce((a, b) => a + b.t, 0) / n;
+      const mx = data.reduce((a, b) => a + b.x, 0) / n;
+      const my = data.reduce((a, b) => a + b.y, 0) / n;
+      let nx = 0, ny = 0, dtSum = 0;
+      for (const d of data) {
+        const dt = d.t - mt;
+        nx += dt * (d.x - mx);
+        ny += dt * (d.y - my);
+        dtSum += dt * dt;
+      }
+      if (dtSum > 1e-9) {
+        const vx = nx / dtSum, vy = ny / dtSum;
+        st.v0 = Math.hypot(vx, vy);
+        st.angle = (Math.atan2(vy, vx) * 180) / Math.PI;
+      }
+    }
+
+    document.getElementById('outV0').textContent = st.v0 !== null ? `${st.v0.toFixed(1)} m/s` : '- m/s';
+    document.getElementById('outAngle').textContent = st.angle !== null ? `${st.angle.toFixed(1)}°` : '-°';
+    document.getElementById('outRpm').textContent = `${st.rpm} RPM`;
+  }
+
+  document.getElementById('refMeters').addEventListener('input', () => { recalcBallKinematics(); drawVideo(); });
+
+  vCanvas.addEventListener('click', (e) => {
+    const r = vCanvas.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * vCanvas.width;
+    const y = ((e.clientY - r.top) / r.height) * vCanvas.height;
+
+    if (st.mode === 'scale') {
+      if (st.scalePts.length >= 2) st.scalePts = [];
+      st.scalePts.push({ x, y });
+    } else if (st.mode === 'ball') {
+      st.ballPts.push({ x, y, t: videoEl.currentTime || 0 });
+    }
+    recalcBallKinematics();
+    drawVideo();
+  });
+
+  document.getElementById('clearBallBtn').addEventListener('click', () => {
+    st.scalePts = []; st.mPerPx = null; st.ballPts = [];
+    st.v0 = null; st.angle = null;
+    document.getElementById('scaleInfo').textContent = '미보정';
+    recalcBallKinematics();
+    drawVideo();
   });
 
   document.getElementById('calcRpmBtn').addEventListener('click', () => {
-    const deg = parseFloat(document.getElementById('rotDegInput').value) || 0;
-    const frames = Math.max(1, parseFloat(document.getElementById('rotFramesInput').value) || 1);
-    const dir = parseFloat(document.getElementById('spinDirSelect').value) || 1;
-    const fps = getFps();
-    const sec = frames / fps;
-    const revs = deg / 360;
-    const rpm = Math.round(dir * (revs / sec) * 60);
-    vState.measuredRpm = rpm;
-    document.getElementById('measRpmSub').textContent = `${deg}° / ${frames}f (${fps}fps) → ${(rpm / 60).toFixed(2)} rev/s`;
-    renderMeasuredSummary();
+    const deg = parseFloat(document.getElementById('rotDeg').value) || 0;
+    const frames = Math.max(1, parseFloat(document.getElementById('rotFrames').value) || 1);
+    const dir = parseFloat(document.getElementById('rotDir').value) || 1;
+    st.rpm = Math.round(dir * (deg / 360) / (frames / getFps()) * 60);
+    recalcBallKinematics();
   });
 
-  const simEls = {
-    biomech: document.getElementById('biomechToggle'),
-    v0: document.getElementById('v0Slider'),
-    slope: document.getElementById('slopeSlider'),
-    angle: document.getElementById('angleSlider'),
-    rpm: document.getElementById('rpmSlider'),
-    height: document.getElementById('heightSlider'),
-    wind: document.getElementById('windSlider'),
-    targetH: document.getElementById('targetHSlider'),
-    slopeGroup: document.getElementById('slopeGroup'),
-    v0Val: document.getElementById('v0Val'),
-    slopeVal: document.getElementById('slopeVal'),
-    angleVal: document.getElementById('angleVal'),
-    rpmVal: document.getElementById('rpmVal'),
-    heightVal: document.getElementById('heightVal'),
-    windVal: document.getElementById('windVal'),
-    targetHVal: document.getElementById('targetHVal'),
-    kpiMaxDist: document.getElementById('kpiMaxDist'),
-    kpiMaxDistSub: document.getElementById('kpiMaxDistSub'),
-    kpiOptAngle: document.getElementById('kpiOptAngle'),
-    kpiOptSpeed: document.getElementById('kpiOptSpeed'),
-    kpiCurDist: document.getElementById('kpiCurDist'),
-    kpiDiffSub: document.getElementById('kpiDiffSub'),
-    kpiApex: document.getElementById('kpiApex'),
-    kpiFlightTime: document.getElementById('kpiFlightTime'),
-    trajCanvas: document.getElementById('trajCanvas'),
-    curveCanvas: document.getElementById('curveCanvas')
+  function drawVideo() {
+    vCtx.clearRect(0, 0, vCanvas.width, vCanvas.height);
+    if (st.hasVideo) vCtx.drawImage(videoEl, 0, 0, vCanvas.width, vCanvas.height);
+    else { vCtx.fillStyle = '#070c15'; vCtx.fillRect(0, 0, vCanvas.width, vCanvas.height); }
+
+    if (st.scalePts.length > 0) {
+      vCtx.strokeStyle = '#f59e0b'; vCtx.fillStyle = '#f59e0b'; vCtx.lineWidth = 2.5;
+      st.scalePts.forEach((p, i) => { vCtx.beginPath(); vCtx.arc(p.x, p.y, 5, 0, Math.PI * 2); vCtx.fill(); vCtx.fillText(`S${i+1}`, p.x + 6, p.y - 6); });
+      if (st.scalePts.length === 2) {
+        vCtx.beginPath(); vCtx.moveTo(st.scalePts[0].x, st.scalePts[0].y); vCtx.lineTo(st.scalePts[1].x, st.scalePts[1].y); vCtx.stroke();
+      }
+    }
+
+    if (st.ballPts.length > 0) {
+      vCtx.strokeStyle = '#38bdf8'; vCtx.fillStyle = '#38bdf8'; vCtx.lineWidth = 2.5;
+      if (st.ballPts.length >= 2) {
+        vCtx.beginPath(); vCtx.moveTo(st.ballPts[0].x, st.ballPts[0].y);
+        st.ballPts.slice(1).forEach((p) => vCtx.lineTo(p.x, p.y)); vCtx.stroke();
+      }
+      st.ballPts.forEach((p, i) => { vCtx.beginPath(); vCtx.arc(p.x, p.y, 5, 0, Math.PI * 2); vCtx.fill(); vCtx.fillText(`공${i+1}`, p.x + 6, p.y - 6); });
+    }
+
+    const fps = getFps();
+    const t = videoEl.currentTime || 0;
+    document.getElementById('timeReadout').textContent = `${t.toFixed(3)}s (${Math.round(t * fps)}f)`;
+  }
+
+  const sim = {
+    bio: document.getElementById('pBio'),
+    v0: document.getElementById('pV0'),
+    slope: document.getElementById('pSlope'),
+    angle: document.getElementById('pAngle'),
+    rpm: document.getElementById('pRpm'),
+    h0: document.getElementById('pH0'),
+    wind: document.getElementById('pWind'),
+    targetH: document.getElementById('pTargetH')
   };
 
-  let bestAngleCache = 30.0;
+  let cachedOptAngle = 30;
 
-  function getSpeedAtAngle(thetaDeg, p) {
-    if (!p.biomech) return p.v0;
-    return Math.max(4.0, p.v0 - p.slope * (thetaDeg - 30.0));
-  }
-
-  function getHeightAtAngle(thetaDeg, p) {
-    return p.h0 + 0.0035 * (thetaDeg - 30.0);
-  }
-
-  function getAeroCoeffs(vRel, omegaRad) {
-    if (vRel < 0.01) return { cd: CD_BASE, cl: 0 };
-    const spinParam = (RADIUS * Math.abs(omegaRad)) / vRel;
-    const sign = omegaRad >= 0 ? 1 : -1;
-    const cl = spinParam > 0 ? sign * (1.0 / (2.0 + 1.0 / spinParam)) : 0;
-    const cd = CD_BASE + 0.12 * spinParam;
-    return { cd, cl };
-  }
-
-  function simulateThrow(thetaDeg, p, vacuum = false) {
-    const theta = (thetaDeg * Math.PI) / 180;
-    const vInit = getSpeedAtAngle(thetaDeg, p);
-    const hInit = getHeightAtAngle(thetaDeg, p);
-    const omega = (p.rpm * 2 * Math.PI) / 60;
-
-    let x = 0, y = hInit;
-    let vx = vInit * Math.cos(theta);
-    let vy = vInit * Math.sin(theta);
-
-    const dt = 0.004;
-    let t = 0, maxY = y;
-    const points = [{ x, y }];
-
-    function deriv(st) {
-      if (vacuum) return { dx: st.vx, dy: st.vy, dvx: 0, dvy: -G };
-      const vrx = st.vx - p.wind;
-      const vry = st.vy;
-      const vRel = Math.hypot(vrx, vry);
-      const { cd, cl } = getAeroCoeffs(vRel, omega);
-      const q = 0.5 * RHO * AREA * vRel;
-      const fDragX = -q * cd * vrx;
-      const fDragY = -q * cd * vry;
-      const fMagX = -q * cl * vry;
-      const fMagY = q * cl * vrx;
-      return {
-        dx: st.vx,
-        dy: st.vy,
-        dvx: (fDragX + fMagX) / MASS,
-        dvy: -G + (fDragY + fMagY) / MASS
-      };
-    }
-
-    if (y < p.targetH && vy <= 0) {
-      return { distance: 0, time: 0, maxY: y, vInit, hInit, points };
-    }
-
-    let step = 0;
-    while (t < 15.0) {
-      const prevX = x, prevY = y, prevT = t;
-      const k1 = deriv({ x, y, vx, vy });
-      const k2 = deriv({ x: x + 0.5*dt*k1.dx, y: y + 0.5*dt*k1.dy, vx: vx + 0.5*dt*k1.dvx, vy: vy + 0.5*dt*k1.dvy });
-      const k3 = deriv({ x: x + 0.5*dt*k2.dx, y: y + 0.5*dt*k2.dy, vx: vx + 0.5*dt*k2.dvx, vy: vy + 0.5*dt*k2.dvy });
-      const k4 = deriv({ x: x + dt*k3.dx, y: y + dt*k3.dy, vx: vx + dt*k3.dvx, vy: vy + dt*k3.dvy });
-
-      x += (dt / 6) * (k1.dx + 2*k2.dx + 2*k3.dx + k4.dx);
-      y += (dt / 6) * (k1.dy + 2*k2.dy + 2*k3.dy + k4.dy);
-      vx += (dt / 6) * (k1.dvx + 2*k2.dvx + 2*k3.dvx + k4.dvx);
-      vy += (dt / 6) * (k1.dvy + 2*k2.dvy + 2*k3.dvy + k4.dvy);
-      t += dt;
-      step++;
-
-      if (y > maxY) maxY = y;
-
-      if (vy < 0 && prevY >= p.targetH && y <= p.targetH) {
-        const frac = (prevY - p.targetH) / (prevY - y || 1e-9);
-        const landX = prevX + frac * (x - prevX);
-        const landT = prevT + frac * dt;
-        points.push({ x: landX, y: p.targetH });
-        return { distance: landX, time: landT, maxY, vInit, hInit, points };
-      }
-
-      if (step % 4 === 0) points.push({ x, y });
-    }
-
-    return { distance: x, time: t, maxY, vInit, hInit, points };
-  }
-
-  function optimizeThrow(p) {
-    const curve = [];
-    let best = { angle: 30, distance: -1, sim: null };
-
-    for (let deg = 5; deg <= 65; deg += 0.5) {
-      const sim = simulateThrow(deg, p, false);
-      curve.push({ angle: deg, distance: sim.distance });
-      if (sim.distance > best.distance) best = { angle: deg, distance: sim.distance, sim };
-    }
-
-    const lo = Math.max(5, best.angle - 1.0);
-    const hi = Math.min(65, best.angle + 1.0);
-    for (let deg = lo; deg <= hi; deg += 0.05) {
-      const sim = simulateThrow(deg, p, false);
-      if (sim.distance > best.distance) best = { angle: deg, distance: sim.distance, sim };
-    }
-
-    return { best, curve };
-  }
-
-  function getSimParams() {
+  function getP() {
     return {
-      biomech: simEls.biomech.checked,
-      v0: parseFloat(simEls.v0.value),
-      slope: parseFloat(simEls.slope.value),
-      angle: parseFloat(simEls.angle.value),
-      rpm: parseFloat(simEls.rpm.value),
-      h0: parseFloat(simEls.height.value),
-      wind: parseFloat(simEls.wind.value),
-      targetH: parseFloat(simEls.targetH.value)
+      bio: sim.bio.checked,
+      v0: parseFloat(sim.v0.value),
+      slope: parseFloat(sim.slope.value),
+      angle: parseFloat(sim.angle.value),
+      rpm: parseFloat(sim.rpm.value),
+      h0: parseFloat(sim.h0.value),
+      wind: parseFloat(sim.wind.value),
+      targetH: parseFloat(sim.targetH.value)
     };
   }
 
-  function updateSimLabels(p) {
-    simEls.v0Val.textContent = `${p.v0.toFixed(1)} m/s (${(p.v0 * 3.6).toFixed(1)} km/h)`;
-    simEls.slopeVal.textContent = p.biomech ? p.slope.toFixed(3) : 'OFF';
-    simEls.slopeGroup.style.opacity = p.biomech ? '1' : '0.45';
-    simEls.slope.disabled = !p.biomech;
-    simEls.angleVal.textContent = `${p.angle.toFixed(1)}°`;
-    simEls.rpmVal.textContent = `${p.rpm} RPM (${(p.rpm / 60).toFixed(2)} rev/s)`;
-    simEls.heightVal.textContent = `${p.h0.toFixed(2)} m`;
-    simEls.windVal.textContent = `${p.wind > 0 ? '+' : ''}${p.wind.toFixed(1)} m/s`;
-    simEls.targetHVal.textContent = `${p.targetH.toFixed(2)} m`;
+  function simulate(deg, p) {
+    const rad = (deg * Math.PI) / 180;
+    const vInit = Math.max(4, p.bio ? p.v0 - p.slope * (deg - 30) : p.v0);
+    const hInit = p.h0 + 0.0035 * (deg - 30);
+    const omega = (p.rpm * 2 * Math.PI) / 60;
+
+    let x = 0, y = hInit, vx = vInit * Math.cos(rad), vy = vInit * Math.sin(rad), t = 0;
+    const dt = 0.005, pts = [{ x, y }];
+
+    function acc(sx, sy, svx, svy) {
+      const vrx = svx - p.wind, vry = svy;
+      const vRel = Math.hypot(vrx, vry);
+      if (vRel < 0.01) return { ax: 0, ay: -G };
+      const s = (RADIUS * Math.abs(omega)) / vRel;
+      const sign = omega >= 0 ? 1 : -1;
+      const cl = s > 0 ? sign / (2 + 1 / s) : 0;
+      const cd = CD + 0.12 * s;
+      const q = 0.5 * RHO * AREA * vRel;
+      return {
+        ax: (-q * cd * vrx - q * cl * vry) / MASS,
+        ay: -G + (-q * cd * vry + q * cl * vrx) / MASS
+      };
+    }
+
+    while (t < 15) {
+      const px = x, py = y;
+      const a1 = acc(x, y, vx, vy);
+      const a2 = acc(x + 0.5*dt*vx, y + 0.5*dt*vy, vx + 0.5*dt*a1.ax, vy + 0.5*dt*a1.ay);
+      const a3 = acc(x + 0.5*dt*vx, y + 0.5*dt*vy, vx + 0.5*dt*a2.ax, vy + 0.5*dt*a2.ay);
+      const a4 = acc(x + dt*vx, y + dt*vy, vx + dt*a3.ax, vy + dt*a3.ay);
+
+      x += dt * (vx + 0.5 * dt * a1.ax);
+      y += dt * (vy + 0.5 * dt * a1.ay);
+      vx += (dt / 6) * (a1.ax + 2*a2.ax + 2*a3.ax + a4.ax);
+      vy += (dt / 6) * (a1.ay + 2*a2.ay + 2*a3.ay + a4.ay);
+      t += dt;
+      pts.push({ x, y });
+
+      if (vy < 0 && py >= p.targetH && y <= p.targetH) {
+        const frac = (py - p.targetH) / (py - y || 1e-9);
+        const lx = px + frac * (x - px);
+        pts[pts.length - 1] = { x: lx, y: p.targetH };
+        return { dist: lx, pts };
+      }
+    }
+    return { dist: x, pts };
   }
 
-  function drawTrajChart(optSim, curSim, vacSim, p) {
-    const canvas = simEls.trajCanvas;
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = 310 * dpr;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
+  function renderSim() {
+    const p = getP();
+    document.getElementById('lV0').textContent = `${p.v0.toFixed(1)} m/s`;
+    document.getElementById('lSlope').textContent = p.bio ? p.slope.toFixed(3) : 'OFF';
+    document.getElementById('lAngle').textContent = `${p.angle.toFixed(1)}°`;
+    document.getElementById('lRpm').textContent = `${p.rpm} RPM`;
+    document.getElementById('lH0').textContent = `${p.h0.toFixed(2)} m`;
+    document.getElementById('lWind').textContent = `${p.wind.toFixed(1)} m/s`;
+    document.getElementById('lTargetH').textContent = `${p.targetH.toFixed(2)} m`;
 
-    const W = rect.width, H = 310;
-    const pL = 46, pR = 22, pT = 24, pB = 34;
-    const w = W - pL - pR, h = H - pT - pB;
+    const curve = [];
+    let best = { deg: 30, dist: -1, sim: null };
+    for (let d = 5; d <= 65; d += 0.5) {
+      const s = simulate(d, p);
+      curve.push({ deg: d, dist: s.dist });
+      if (s.dist > best.dist) best = { deg: d, dist: s.dist, sim: s };
+    }
+    for (let d = Math.max(5, best.deg - 1); d <= Math.min(65, best.deg + 1); d += 0.05) {
+      const s = simulate(d, p);
+      if (s.dist > best.dist) best = { deg: d, dist: s.dist, sim: s };
+    }
 
+    cachedOptAngle = parseFloat(best.deg.toFixed(1));
+    const cur = simulate(p.angle, p);
+
+    document.getElementById('kMaxDist').textContent = `${best.dist.toFixed(2)} m`;
+    document.getElementById('kOptAngle').textContent = `${best.deg.toFixed(1)}°`;
+    document.getElementById('kCurDist').textContent = `${cur.dist.toFixed(2)} m`;
+
+    drawTraj(best.sim.pts, cur.pts, best.dist, cur.dist);
+    drawCurve(curve, best, p.angle, cur.dist);
+  }
+
+  function drawTraj(optPts, curPts, optD, curD) {
+    const c = document.getElementById('trajChart');
+    const ctx = c.getContext('2d');
+    const W = c.width = c.clientWidth || 700, H = 240;
     ctx.clearRect(0, 0, W, H);
-    const maxX = Math.max(40, optSim.distance * 1.12, curSim.distance * 1.12, vacSim.distance * 1.05);
-    const maxY = Math.max(10, optSim.maxY * 1.25, curSim.maxY * 1.25);
+    const maxX = Math.max(35, optD * 1.15, curD * 1.15);
+    const maxY = Math.max(10, ...optPts.map((pt) => pt.y), ...curPts.map((pt) => pt.y)) * 1.2;
+    const tx = (x) => 40 + (x / maxX) * (W - 60);
+    const ty = (y) => H - 26 - (y / maxY) * (H - 42);
 
-    const tx = (x) => pL + (x / maxX) * w;
-    const ty = (y) => H - pB - (y / maxY) * h;
+    ctx.strokeStyle = '#1e293b'; ctx.fillStyle = '#64748b'; ctx.font = '11px monospace';
+    for (let gx = 0; gx <= maxX; gx += 5) { ctx.beginPath(); ctx.moveTo(tx(gx), 14); ctx.lineTo(tx(gx), H - 26); ctx.stroke(); ctx.fillText(`${gx}m`, tx(gx) - 8, H - 10); }
+    ctx.strokeStyle = '#10b981'; ctx.beginPath(); ctx.moveTo(40, ty(0)); ctx.lineTo(W - 20, ty(0)); ctx.stroke();
 
-    ctx.strokeStyle = '#19253b';
-    ctx.font = '11px ui-monospace, monospace';
-    ctx.fillStyle = '#64748b';
-
-    for (let gx = 0; gx <= maxX; gx += 5) {
-      ctx.beginPath(); ctx.moveTo(tx(gx), pT); ctx.lineTo(tx(gx), H - pB); ctx.stroke();
-      ctx.fillText(`${gx}m`, tx(gx) - 10, H - pB + 15);
-    }
-    for (let gy = 0; gy <= maxY; gy += 2) {
-      ctx.beginPath(); ctx.moveTo(pL, ty(gy)); ctx.lineTo(W - pR, ty(gy)); ctx.stroke();
-      ctx.fillText(`${gy}m`, 8, ty(gy) + 4);
-    }
-
-    ctx.strokeStyle = '#10b981';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(pL, ty(0)); ctx.lineTo(W - pR, ty(0)); ctx.stroke();
-
-    if (p.targetH > 0) {
-      ctx.save();
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
-      ctx.beginPath(); ctx.moveTo(pL, ty(p.targetH)); ctx.lineTo(W - pR, ty(p.targetH)); ctx.stroke();
-      ctx.restore();
-    }
-
-    function drawPath(pts, color, width, dash = false) {
-      if (!pts || pts.length < 2) return;
-      ctx.save();
-      if (dash) ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
+    function line(pts, col, w) {
+      if (!pts.length) return;
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
       ctx.moveTo(tx(pts[0].x), ty(pts[0].y));
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(tx(pts[i].x), ty(pts[i].y));
+      pts.forEach((pt) => ctx.lineTo(tx(pt.x), ty(pt.y)));
       ctx.stroke();
-      ctx.restore();
     }
-
-    drawPath(vacSim.points, '#64748b', 1.5, true);
-    drawPath(curSim.points, '#38bdf8', 2.6, false);
-    drawPath(optSim.points, '#10b981', 3.0, false);
+    line(curPts, '#38bdf8', 2.4);
+    line(optPts, '#10b981', 2.8);
   }
 
-  function drawCurveChart(curve, best, curAngle, curDist) {
-    const canvas = simEls.curveCanvas;
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = 220 * dpr;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
-
-    const W = rect.width, H = 220;
-    const pL = 46, pR = 22, pT = 22, pB = 32;
-    const w = W - pL - pR, h = H - pT - pB;
-
+  function drawCurve(curve, best, curDeg, curD) {
+    const c = document.getElementById('curveChart');
+    const ctx = c.getContext('2d');
+    const W = c.width = c.clientWidth || 700, H = 180;
     ctx.clearRect(0, 0, W, H);
-    const minA = 5, maxA = 65;
-    const maxD = Math.max(30, best.distance * 1.15);
+    const maxD = Math.max(25, best.dist * 1.15);
+    const tx = (a) => 40 + ((a - 5) / 60) * (W - 60);
+    const ty = (d) => H - 24 - (d / maxD) * (H - 38);
 
-    const tx = (a) => pL + ((a - minA) / (maxA - minA)) * w;
-    const ty = (d) => H - pB - (d / maxD) * h;
+    ctx.strokeStyle = '#1e293b'; ctx.fillStyle = '#64748b'; ctx.font = '11px monospace';
+    for (let a = 10; a <= 60; a += 10) { ctx.beginPath(); ctx.moveTo(tx(a), 12); ctx.lineTo(tx(a), H - 24); ctx.stroke(); ctx.fillText(`${a}°`, tx(a) - 8, H - 8); }
 
-    ctx.strokeStyle = '#19253b';
-    ctx.font = '11px ui-monospace, monospace';
-    ctx.fillStyle = '#64748b';
-
-    for (let a = 10; a <= 60; a += 10) {
-      ctx.beginPath(); ctx.moveTo(tx(a), pT); ctx.lineTo(tx(a), H - pB); ctx.stroke();
-      ctx.fillText(`${a}°`, tx(a) - 10, H - pB + 14);
-    }
-
-    const stepD = maxD > 45 ? 10 : 5;
-    for (let d = 0; d <= maxD; d += stepD) {
-      ctx.beginPath(); ctx.moveTo(pL, ty(d)); ctx.lineTo(W - pR, ty(d)); ctx.stroke();
-      ctx.fillText(`${d}m`, 8, ty(d) + 4);
-    }
-
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    curve.forEach((pt, idx) => {
-      if (idx === 0) ctx.moveTo(tx(pt.angle), ty(pt.distance));
-      else ctx.lineTo(tx(pt.angle), ty(pt.distance));
-    });
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5; ctx.beginPath();
+    curve.forEach((pt, i) => { if (i === 0) ctx.moveTo(tx(pt.deg), ty(pt.dist)); else ctx.lineTo(tx(pt.deg), ty(pt.dist)); });
     ctx.stroke();
 
-    const ox = tx(best.angle), oy = ty(best.distance);
-    ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = '#10b981';
-    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox, H - pB); ctx.stroke();
-    ctx.restore();
-
-    ctx.fillStyle = '#10b981';
-    ctx.beginPath(); ctx.arc(ox, oy, 5.5, 0, Math.PI * 2); ctx.fill();
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText(`최적 ${best.angle.toFixed(1)}° (${best.distance.toFixed(2)}m)`, Math.min(W - 145, ox - 38), oy - 9);
-
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath(); ctx.arc(tx(curAngle), ty(curDist), 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(tx(best.deg), ty(best.dist), 5, 0, Math.PI * 2); ctx.fill();
+    ctx.font = 'bold 11px sans-serif'; ctx.fillText(`최적 ${best.deg.toFixed(1)}° (${best.dist.toFixed(1)}m)`, Math.min(W - 125, tx(best.deg) - 25), ty(best.dist) - 8);
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(tx(curDeg), ty(curD), 4.5, 0, Math.PI * 2); ctx.fill();
   }
 
-  function updateSimAll() {
-    const p = getSimParams();
-    updateSimLabels(p);
+  document.getElementById('applyBodyToSimBtn').addEventListener('click', () => {
+    const b = getBodyProfile();
+    sim.h0.value = Math.min(2.9, Math.max(1.2, parseFloat(b.h0.toFixed(2))));
+    sim.v0.value = Math.min(25, Math.max(8, parseFloat(b.estV0.toFixed(1))));
+    sim.slope.value = Math.min(0.16, Math.max(0, parseFloat(b.estSlope.toFixed(3))));
+    sim.targetH.value = Math.min(2.5, Math.max(0, parseFloat(b.targetH.toFixed(1))));
+    renderSim();
+  });
 
-    const { best, curve } = optimizeThrow(p);
-    bestAngleCache = parseFloat(best.angle.toFixed(1));
-
-    const curSim = simulateThrow(p.angle, p, false);
-    const vacSim = simulateThrow(p.angle, p, true);
-
-    simEls.kpiMaxDist.textContent = `${best.distance.toFixed(2)} m`;
-    simEls.kpiMaxDistSub.textContent = `체공 ${best.sim.time.toFixed(2)}s`;
-    simEls.kpiOptAngle.textContent = `${best.angle.toFixed(1)}°`;
-    simEls.kpiOptSpeed.textContent = `이탈속도 ${best.sim.vInit.toFixed(2)} m/s`;
-    simEls.kpiCurDist.textContent = `${curSim.distance.toFixed(2)} m`;
-    const diff = curSim.distance - best.distance;
-    simEls.kpiDiffSub.textContent = Math.abs(diff) < 0.02 ? '최적각 일치' : `최대 대비 ${diff.toFixed(2)} m`;
-    simEls.kpiApex.textContent = `${curSim.maxY.toFixed(2)} m`;
-    simEls.kpiFlightTime.textContent = `체공시간 ${curSim.time.toFixed(2)} s`;
-
-    drawTrajChart(best.sim, curSim, vacSim, p);
-    drawCurveChart(curve, best, p.angle, curSim.distance);
-  }
-
-  document.getElementById('applyMeasuredBtn').addEventListener('click', () => {
-    if (vState.measuredV0 !== null) {
-      const clampedV0 = Math.min(26, Math.max(8, parseFloat(vState.measuredV0.toFixed(1))));
-      simEls.v0.value = clampedV0;
-    }
-    if (vState.measuredAngle !== null) {
-      const clampedAng = Math.min(65, Math.max(5, parseFloat((Math.round(vState.measuredAngle * 2) / 2).toFixed(1))));
-      simEls.angle.value = clampedAng;
-    }
-    if (vState.measuredH0 !== null) {
-      const clampedH = Math.min(2.90, Math.max(1.40, parseFloat(Math.max(0, vState.measuredH0).toFixed(2))));
-      simEls.height.value = clampedH;
-    }
-    const clampedRpm = Math.min(540, Math.max(-360, vState.measuredRpm));
-    simEls.rpm.value = clampedRpm;
-    updateSimAll();
+  document.getElementById('applyVideoToSimBtn').addEventListener('click', () => {
+    const b = getBodyProfile();
+    sim.h0.value = Math.min(2.9, Math.max(1.2, parseFloat(b.h0.toFixed(2))));
+    sim.slope.value = Math.min(0.16, Math.max(0, parseFloat(b.estSlope.toFixed(3))));
+    sim.targetH.value = Math.min(2.5, Math.max(0, parseFloat(b.targetH.toFixed(1))));
+    if (st.v0 !== null) sim.v0.value = Math.min(25, Math.max(8, parseFloat(st.v0.toFixed(1))));
+    if (st.angle !== null) sim.angle.value = Math.min(65, Math.max(5, parseFloat((Math.round(st.angle * 2) / 2).toFixed(1))));
+    sim.rpm.value = Math.min(540, Math.max(-360, st.rpm));
+    renderSim();
   });
 
   document.getElementById('applyOptBtn').addEventListener('click', () => {
-    simEls.angle.value = bestAngleCache;
-    updateSimAll();
+    sim.angle.value = cachedOptAngle;
+    renderSim();
   });
 
-  document.getElementById('resetSimBtn').addEventListener('click', () => {
-    simEls.biomech.checked = true;
-    simEls.v0.value = 15.5;
-    simEls.slope.value = 0.085;
-    simEls.angle.value = 30.0;
-    simEls.rpm.value = 90;
-    simEls.height.value = 2.25;
-    simEls.wind.value = 0.0;
-    simEls.targetH.value = 0.00;
-    updateSimAll();
+  ['bHeight', 'bArm', 'bAge', 'bWeight', 'bSpan', 'bSex', 'bTorso', 'bTarget'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', refreshBodySummary);
   });
 
-  [simEls.biomech, simEls.v0, simEls.slope, simEls.angle, simEls.rpm, simEls.height, simEls.wind, simEls.targetH].forEach((el) => {
-    el.addEventListener('input', updateSimAll);
-  });
+  Object.values(sim).forEach((el) => el.addEventListener('input', renderSim));
+  window.addEventListener('resize', () => { drawVideo(); renderSim(); });
 
-  window.addEventListener('resize', () => {
-    drawVideoOverlay();
-    updateSimAll();
-  });
-
-  renderMeasuredSummary();
-  drawVideoOverlay();
-  updateSimAll();
+  refreshBodySummary();
+  drawVideo();
+  renderSim();
 </script>
 </body>
 </html>
